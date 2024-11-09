@@ -6,6 +6,12 @@ from .demand import (
     SpikeDemand,
     DisruptionDemand,
 )
+from .policies import (
+    BasePolicy,
+    FixedOrderPolicy,
+    SSPolicy,
+    NewsvendorPolicy,
+)
 
 __all__ = [
     "NodeSpec",
@@ -17,4 +23,8 @@ __all__ = [
     "NonStationaryDemand",
     "SpikeDemand",
     "DisruptionDemand",
+    "BasePolicy",
+    "FixedOrderPolicy",
+    "SSPolicy",
+    "NewsvendorPolicy",
 ]
