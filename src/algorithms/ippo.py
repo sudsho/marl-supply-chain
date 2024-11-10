@@ -27,10 +27,12 @@ class PPOConfig:
     epochs: int = 4
     minibatch_size: int = 64
     entropy_coef: float = 0.01
+    entropy_decay: float = 1.0  # multiplier per update
     value_coef: float = 0.5
     max_grad_norm: float = 0.5
     rollout_len: int = 256
     share_per_kind: bool = True
+    target_kl: float = 0.05  # early-stop threshold per agent
     seed: int = 0
 
 
@@ -136,6 +138,7 @@ class IPPO:
             adv = (adv - adv.mean()) / (adv.std() + 1e-8)
             for _ in range(self.cfg.epochs):
                 idx = torch.randperm(len(buf))
+                stop_epoch = False
                 for s in range(0, len(buf), self.cfg.minibatch_size):
                     b = idx[s : s + self.cfg.minibatch_size]
                     obs_b = data["obs"][b]
@@ -177,6 +180,12 @@ class IPPO:
                         kl = (old_logp_b - new_logp).mean().item()
                     stats["kl"] += float(kl)
                     n_updated += 1
+                    if kl > 1.5 * self.cfg.target_kl:
+                        stop_epoch = True
+                        break
+                if stop_epoch:
+                    break
+            self.cfg.entropy_coef *= self.cfg.entropy_decay
             buf.clear()
         if n_updated > 0:
             for k in stats:
