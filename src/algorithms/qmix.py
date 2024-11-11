@@ -88,3 +88,159 @@ class QMixer(nn.Module):
         b2 = self.hyper_b2(state).view(B, 1, 1)
         out = torch.bmm(hidden, w2) + b2
         return out.view(B)
+
+
+class QMIX:
+    def __init__(
+        self,
+        env,
+        config: Optional[QMIXConfig] = None,
+        device: str = "cpu",
+    ) -> None:
+        self.env = env
+        self.cfg = config or QMIXConfig()
+        self.device = device
+        torch.manual_seed(self.cfg.seed)
+
+        self.agent_names = list(env.possible_agents)
+        self.n_agents = len(self.agent_names)
+        per_obs = env.observation_space(self.agent_names[0]).shape[0]
+        # We assume same n_actions across agents for simplicity.
+        n_actions = max(env.action_space(a).n for a in self.agent_names)
+        self.n_actions = n_actions
+        self.state_dim = per_obs * self.n_agents
+
+        # Per-kind shared agent network
+        self.q_nets: Dict[str, AgentQNet] = {}
+        kinds_seen: Dict[str, str] = {}
+        for a in self.agent_names:
+            kind = env.nodes[a].kind
+            if kind in kinds_seen:
+                self.q_nets[a] = self.q_nets[kinds_seen[kind]]
+            else:
+                self.q_nets[a] = AgentQNet(per_obs, n_actions).to(device)
+                kinds_seen[kind] = a
+
+        self.mixer = QMixer(
+            self.n_agents,
+            self.state_dim,
+            embed_dim=self.cfg.embed_dim,
+            hyper_hidden=self.cfg.hyper_hidden,
+        ).to(device)
+
+        # Build target nets
+        self.target_q_nets: Dict[str, AgentQNet] = {}
+        seen = set()
+        for a in self.agent_names:
+            if id(self.q_nets[a]) in seen:
+                rep = next(k for k, v in self.target_q_nets.items() if id(v) != id(self.q_nets[a]))
+                self.target_q_nets[a] = self.target_q_nets[rep]
+            else:
+                self.target_q_nets[a] = copy.deepcopy(self.q_nets[a]).to(device)
+                seen.add(id(self.q_nets[a]))
+        self.target_mixer = copy.deepcopy(self.mixer).to(device)
+
+        params: List = list(self.mixer.parameters())
+        seen = set()
+        for a in self.agent_names:
+            if id(self.q_nets[a]) in seen:
+                continue
+            seen.add(id(self.q_nets[a]))
+            params += list(self.q_nets[a].parameters())
+        self.optimizer = optim.Adam(params, lr=self.cfg.lr)
+
+        self.replay: Deque = deque(maxlen=self.cfg.buffer_size)
+        self.steps = 0
+
+    @property
+    def epsilon(self) -> float:
+        frac = min(1.0, self.steps / max(self.cfg.epsilon_decay_steps, 1))
+        return self.cfg.epsilon_start + frac * (self.cfg.epsilon_end - self.cfg.epsilon_start)
+
+    @torch.no_grad()
+    def act(self, obs: Dict[str, np.ndarray]) -> Dict[str, int]:
+        actions: Dict[str, int] = {}
+        eps = self.epsilon
+        for a in obs:
+            if np.random.rand() < eps:
+                actions[a] = int(np.random.randint(self.env.action_space(a).n))
+            else:
+                ot = torch.as_tensor(obs[a], dtype=torch.float32, device=self.device).unsqueeze(0)
+                qvals = self.q_nets[a](ot).squeeze(0)
+                actions[a] = int(qvals.argmax().item())
+        self.steps += 1
+        return actions
+
+    def store(self, obs, actions, rewards, next_obs, dones):
+        self.replay.append((obs, actions, rewards, next_obs, dones))
+
+    def _stack(self, batch_obs: List[Dict[str, np.ndarray]]) -> torch.Tensor:
+        # (B, n_agents, obs_dim)
+        return torch.as_tensor(
+            np.stack([
+                np.stack([o[a] for a in self.agent_names])
+                for o in batch_obs
+            ]),
+            dtype=torch.float32,
+            device=self.device,
+        )
+
+    def update(self) -> Dict[str, float]:
+        if len(self.replay) < self.cfg.batch_size:
+            return {}
+        batch = [self.replay[i] for i in np.random.randint(0, len(self.replay),
+                                                          self.cfg.batch_size)]
+        obs_b, act_b, rew_b, next_obs_b, done_b = zip(*batch)
+
+        obs_t = self._stack(obs_b)  # (B, N, O)
+        next_obs_t = self._stack(next_obs_b)
+        actions = torch.as_tensor(
+            np.stack([np.stack([d[a] for a in self.agent_names]) for d in act_b]),
+            dtype=torch.long, device=self.device,
+        )  # (B, N)
+        rewards = torch.as_tensor(
+            np.stack([np.mean([d[a] for a in self.agent_names]) for d in rew_b]),
+            dtype=torch.float32, device=self.device,
+        )  # (B,) — global team reward = mean of per-agent rewards
+        dones = torch.as_tensor(
+            np.stack([np.any([d[a] for a in self.agent_names]) for d in done_b]),
+            dtype=torch.float32, device=self.device,
+        )  # (B,)
+
+        # Per-agent Q for chosen action
+        per_agent_q: List[torch.Tensor] = []
+        per_agent_q_next_max: List[torch.Tensor] = []
+        for i, a in enumerate(self.agent_names):
+            q_all = self.q_nets[a](obs_t[:, i])  # (B, n_actions)
+            chosen = q_all.gather(1, actions[:, i:i + 1]).squeeze(1)
+            per_agent_q.append(chosen)
+            with torch.no_grad():
+                q_next = self.target_q_nets[a](next_obs_t[:, i])
+                per_agent_q_next_max.append(q_next.max(dim=1).values)
+
+        agent_qs = torch.stack(per_agent_q, dim=1)  # (B, N)
+        agent_qs_next = torch.stack(per_agent_q_next_max, dim=1)
+
+        state = obs_t.reshape(obs_t.size(0), -1)
+        next_state = next_obs_t.reshape(next_obs_t.size(0), -1)
+
+        q_tot = self.mixer(agent_qs, state)
+        with torch.no_grad():
+            q_tot_next = self.target_mixer(agent_qs_next, next_state)
+            target = rewards + self.cfg.gamma * (1.0 - dones) * q_tot_next
+
+        loss = (q_tot - target).pow(2).mean()
+        self.optimizer.zero_grad()
+        loss.backward()
+        self.optimizer.step()
+
+        if self.steps % self.cfg.target_update == 0:
+            seen = set()
+            for a in self.agent_names:
+                if id(self.q_nets[a]) in seen:
+                    continue
+                seen.add(id(self.q_nets[a]))
+                self.target_q_nets[a].load_state_dict(self.q_nets[a].state_dict())
+            self.target_mixer.load_state_dict(self.mixer.state_dict())
+
+        return {"q_loss": float(loss.item()), "epsilon": self.epsilon}
