@@ -42,6 +42,26 @@ class ChainConfig:
     demand_kwargs: Dict[str, Any] = field(default_factory=dict)
 
 
+def make_medium_chain() -> ChainConfig:
+    """1 factory, 3 warehouses, 9 retailers (3 per warehouse)."""
+    nodes = [
+        NodeSpec("factory", "factory", upstream=None, capacity=800, max_order=160,
+                 holding_cost=0.5, stockout_cost=4.0, transport_cost=0.3,
+                 initial_inventory=200, lead_time=3, n_action_bins=11),
+    ]
+    for w in ("wh_a", "wh_b", "wh_c"):
+        nodes.append(NodeSpec(w, "warehouse", upstream="factory",
+                              capacity=300, max_order=80,
+                              holding_cost=1.0, stockout_cost=5.0, transport_cost=0.5,
+                              initial_inventory=80, lead_time=2, n_action_bins=11))
+        for j in range(3):
+            nodes.append(NodeSpec(f"{w}_r{j}", "retailer", upstream=w,
+                                  capacity=100, max_order=30,
+                                  holding_cost=1.5, stockout_cost=8.0, transport_cost=0.8,
+                                  initial_inventory=25, lead_time=1, n_action_bins=11))
+    return ChainConfig(nodes=nodes, horizon=80, forecast_window=4)
+
+
 def make_small_chain() -> ChainConfig:
     nodes = [
         NodeSpec("factory", "factory", upstream=None, capacity=400, max_order=80,
