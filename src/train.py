@@ -11,6 +11,13 @@ from typing import Any, Dict
 
 import numpy as np
 
+try:
+    import mlflow
+
+    _HAS_MLFLOW = True
+except ImportError:
+    _HAS_MLFLOW = False
+
 from .algorithms.ippo import IPPO, PPOConfig
 from .algorithms.mappo import MAPPO, MAPPOConfig
 from .algorithms.qmix import QMIX, QMIXConfig
@@ -68,6 +75,15 @@ def train(config_path: str, algo_override: str = None, seed_override: int = None
     env = make_env(cfg, seed=seed)
     algo_name = (algo_override or cfg["algo"]["name"]).lower()
 
+    use_mlflow = _HAS_MLFLOW and "logging" in cfg
+    if use_mlflow:
+        mlflow.set_tracking_uri(cfg["logging"].get("mlflow_uri", "file:./mlruns"))
+        mlflow.set_experiment(cfg["logging"].get("experiment", run_name))
+        mlflow.start_run(run_name=os.path.basename(run_dir))
+        mlflow.log_params({"algo": algo_name, "seed": seed,
+                            "topology": cfg["env"]["topology"],
+                            "demand": cfg["demand"]["type"]})
+
     log_lines = []
     if algo_name in ("ippo", "mappo"):
         if algo_name == "ippo":
@@ -108,6 +124,11 @@ def train(config_path: str, algo_override: str = None, seed_override: int = None
             line = f"step={steps_done} mean_ret={mean_ret:.2f} stats={stats}"
             print(line)
             log_lines.append(line)
+            if use_mlflow:
+                mlflow.log_metric("mean_return", mean_ret, step=steps_done)
+                for k, v in stats.items():
+                    if isinstance(v, (int, float)):
+                        mlflow.log_metric(k, v, step=steps_done)
     else:
         # QMIX
         algo_cfg = QMIXConfig()
@@ -138,6 +159,14 @@ def train(config_path: str, algo_override: str = None, seed_override: int = None
             line = f"step={steps_done} mean_ret={mean_ret:.2f} stats={stats}"
             print(line)
             log_lines.append(line)
+            if use_mlflow:
+                mlflow.log_metric("mean_return", mean_ret, step=steps_done)
+                for k, v in stats.items():
+                    if isinstance(v, (int, float)):
+                        mlflow.log_metric(k, v, step=steps_done)
+
+    if use_mlflow:
+        mlflow.end_run()
 
     with open(os.path.join(run_dir, "log.txt"), "w") as f:
         f.write("\n".join(log_lines))
