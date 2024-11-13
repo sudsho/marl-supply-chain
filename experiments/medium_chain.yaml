@@ -1,0 +1,38 @@
+name: medium_chain
+seed: 0
+device: cpu
+
+env:
+  topology: medium_chain
+  horizon: 80
+  forecast_window: 4
+
+demand:
+  type: non_stationary
+  base: 12.0
+  amplitude: 6.0
+  period: 30
+  drift: 0.02
+
+algo:
+  name: mappo
+  total_timesteps: 100000
+  rollout_len: 512
+  lr: 3.0e-4
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip_eps: 0.2
+  epochs: 4
+  minibatch_size: 128
+  entropy_coef: 0.02
+  share_per_kind: true
+
+eval:
+  episodes: 30
+  ood_demand:
+    - spike
+    - disruption
+
+logging:
+  mlflow_uri: file:./mlruns
+  experiment: medium_chain

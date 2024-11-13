@@ -1,0 +1,37 @@
+name: supply_disruption
+seed: 0
+device: cpu
+
+env:
+  topology: small_chain
+  horizon: 60
+  forecast_window: 4
+
+demand:
+  type: disruption
+  rate: 10.0
+  disruption_start: 25
+  disruption_length: 6
+
+algo:
+  name: qmix
+  total_timesteps: 60000
+  lr: 5.0e-4
+  gamma: 0.99
+  buffer_size: 50000
+  batch_size: 64
+  target_update: 200
+  epsilon_start: 1.0
+  epsilon_end: 0.05
+  epsilon_decay_steps: 20000
+
+eval:
+  episodes: 30
+  ood_demand:
+    - non_stationary
+    - spike
+    - disruption
+
+logging:
+  mlflow_uri: file:./mlruns
+  experiment: supply_disruption
