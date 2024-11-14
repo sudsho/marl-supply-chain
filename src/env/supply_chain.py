@@ -244,6 +244,7 @@ class SupplyChainEnv(ParallelEnv):
                 "holding": holding,
                 "stockout": stockout,
                 "transport": transport,
+                "stockout_event": 1 if self._backlog[a] > 1e-6 else 0,
             }
 
         global_reward = -sum(global_components.values())
