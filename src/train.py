@@ -168,6 +168,14 @@ def train(config_path: str, algo_override: str = None, seed_override: int = None
     if use_mlflow:
         mlflow.end_run()
 
+    # save checkpoint if the algo supports it
+    try:
+        import torch as _torch
+        if hasattr(algo, "state_dict"):
+            _torch.save(algo.state_dict(), os.path.join(run_dir, "model.pt"))
+    except Exception as e:  # pragma: no cover
+        print(f"[train] warn: could not save checkpoint: {e}")
+
     with open(os.path.join(run_dir, "log.txt"), "w") as f:
         f.write("\n".join(log_lines))
     with open(os.path.join(run_dir, "config.json"), "w") as f:

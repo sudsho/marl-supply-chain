@@ -1,4 +1,4 @@
-"""Independent PPO baseline.
+"""Independent PPO baseline with optional parameter sharing per-kind.
 
 Each agent has its own actor and critic; gradients do not flow between
 agents. Optionally we share parameters across agents of the same type
@@ -8,7 +8,7 @@ agents. Optionally we share parameters across agents of the same type
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 
 import numpy as np
 import torch
@@ -191,3 +191,20 @@ class IPPO:
             for k in stats:
                 stats[k] /= n_updated
         return stats
+
+    def state_dict(self) -> Dict[str, Any]:
+        seen = set()
+        out: Dict[str, Any] = {"actors": {}, "critics": {}}
+        for a in self.env.possible_agents:
+            if id(self.actors[a]) in seen:
+                continue
+            seen.add(id(self.actors[a]))
+            out["actors"][a] = self.actors[a].state_dict()
+            out["critics"][a] = self.critics[a].state_dict()
+        return out
+
+    def load_state_dict(self, sd: Dict[str, Any]) -> None:
+        for a, w in sd.get("actors", {}).items():
+            self.actors[a].load_state_dict(w)
+        for a, w in sd.get("critics", {}).items():
+            self.critics[a].load_state_dict(w)
