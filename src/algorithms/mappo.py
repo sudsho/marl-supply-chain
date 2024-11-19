@@ -195,3 +195,19 @@ class MAPPO:
             for k in stats:
                 stats[k] /= n_updated
         return stats
+
+    def state_dict(self):
+        out = {"actors": {}, "critic": self.critic.state_dict()}
+        seen = set()
+        for a in self.env.possible_agents:
+            if id(self.actors[a]) in seen:
+                continue
+            seen.add(id(self.actors[a]))
+            out["actors"][a] = self.actors[a].state_dict()
+        return out
+
+    def load_state_dict(self, sd):
+        for a, w in sd.get("actors", {}).items():
+            self.actors[a].load_state_dict(w)
+        if "critic" in sd:
+            self.critic.load_state_dict(sd["critic"])

@@ -244,3 +244,19 @@ class QMIX:
             self.target_mixer.load_state_dict(self.mixer.state_dict())
 
         return {"q_loss": float(loss.item()), "epsilon": self.epsilon}
+
+    def state_dict(self):
+        out = {"q_nets": {}, "mixer": self.mixer.state_dict()}
+        seen = set()
+        for a in self.agent_names:
+            if id(self.q_nets[a]) in seen:
+                continue
+            seen.add(id(self.q_nets[a]))
+            out["q_nets"][a] = self.q_nets[a].state_dict()
+        return out
+
+    def load_state_dict(self, sd):
+        for a, w in sd.get("q_nets", {}).items():
+            self.q_nets[a].load_state_dict(w)
+        if "mixer" in sd:
+            self.mixer.load_state_dict(sd["mixer"])
