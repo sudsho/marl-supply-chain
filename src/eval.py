@@ -101,8 +101,8 @@ def evaluate(
     if run_dir:
         ckpt = Path(run_dir) / "model.pt"
         if ckpt.exists():
-            torch.serialization.add_safe_globals([dict])
-            algo.__dict__.update(torch.load(ckpt, weights_only=False))
+            sd = torch.load(ckpt, weights_only=False, map_location=cfg.get("device", "cpu"))
+            algo.load_state_dict(sd)
 
     policies: Dict[str, Any] = {
         "marl": _AlgoActWrapper(algo),
