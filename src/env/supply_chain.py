@@ -209,15 +209,19 @@ class SupplyChainEnv(ParallelEnv):
             self._inventory[r] -= served
             new_backlog[r] = max(0.0, need - served)
 
-        # Propagate orders upstream
-        for a in self.agents:
+        # Propagate orders upstream. Resolve in topological order so warehouse
+        # ships before factory's outgoing capacity is "double counted".
+        topo_order = (self.factories + self.warehouses + self.retailers)
+        for a in topo_order:
+            if a not in self.agents:
+                continue
             up = self.nodes[a].upstream
             if up is None:
-                qty = min(order_qty[a], self.nodes[a].capacity - self._inventory[a])
-                self._pipeline[a][-1] += max(0.0, qty)
+                qty = max(0.0, min(order_qty[a], self.nodes[a].capacity - self._inventory[a]))
+                self._pipeline[a][-1] += qty
             else:
-                qty = order_qty[a]
-                shipped = min(qty, self._inventory[up])
+                qty = max(0.0, order_qty[a])
+                shipped = min(qty, max(0.0, self._inventory[up]))
                 self._inventory[up] -= shipped
                 new_backlog[up] = new_backlog.get(up, 0.0) + max(0.0, qty - shipped)
                 self._pipeline[a][-1] += shipped
