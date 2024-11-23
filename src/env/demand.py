@@ -81,7 +81,8 @@ class NonStationaryDemand(DemandProcess):
                     + self.amplitude * np.sin(2 * np.pi * t / self.period + self._phases[r])
                     + self.drift * t
                 )
-                mu = max(0.0, mu)
+                # clip to a sane range so drift doesn't blow up over long episodes
+                mu = float(np.clip(mu, 0.0, 5.0 * self.base))
                 out[r].append(float(self._rng.poisson(mu)))
         self._t += steps
         return out
