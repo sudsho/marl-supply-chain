@@ -262,8 +262,10 @@ class SupplyChainEnv(ParallelEnv):
         terms = {a: False for a in self.agents}
         truncs = {a: self.t >= self.config.horizon for a in self.agents}
         obs = {a: self._obs(a) for a in self.agents}
-        if all(truncs.values()):
-            self.agents = []
+        # NOTE: don't clear self.agents here. The rollout loop checks the
+        # returned dict and resets the env explicitly. Clearing eagerly was
+        # breaking subsequent .agents accesses when the caller still wanted
+        # to read them for logging.
         return obs, rewards, terms, truncs, infos
 
     def render(self) -> None:
