@@ -62,6 +62,18 @@ def make_env(cfg: Dict[str, Any], seed: int) -> SupplyChainEnv:
     return SupplyChainEnv(config=chain, demand=demand, seed=seed)
 
 
+def _rollout_step(env, algo, obs, ep_ret):
+    """One environment step for on-policy algos. Returns next obs + flags."""
+    actions = algo.act(obs)
+    next_obs, rewards, terms, truncs, infos = env.step(actions)
+    dones = {a: bool(terms[a]) for a in env.possible_agents}
+    end_of_episode = {a: bool(terms[a] or truncs[a]) for a in env.possible_agents}
+    algo.store(obs, actions, rewards, dones)
+    for a in rewards:
+        ep_ret[a] += float(rewards[a])
+    return next_obs, end_of_episode
+
+
 def train(config_path: str, algo_override: str = None, seed_override: int = None) -> str:
     cfg = load_yaml(config_path)
     if seed_override is not None:
@@ -103,16 +115,7 @@ def train(config_path: str, algo_override: str = None, seed_override: int = None
             ep_ret = {a: 0.0 for a in env.possible_agents}
             done_env = False
             for _ in range(algo_cfg.rollout_len):
-                actions = algo.act(obs)
-                next_obs, rewards, terms, truncs, infos = env.step(actions)
-                # for PPO: only true terminal transitions get done=True;
-                # truncation should bootstrap the value, so we use terms not truncs.
-                dones = {a: bool(terms[a]) for a in env.possible_agents}
-                end_of_episode = {a: bool(terms[a] or truncs[a]) for a in env.possible_agents}
-                algo.store(obs, actions, rewards, dones)
-                for a in rewards:
-                    ep_ret[a] += float(rewards[a])
-                obs = next_obs
+                obs, end_of_episode = _rollout_step(env, algo, obs, ep_ret)
                 steps_done += 1
                 if all(end_of_episode.values()):
                     obs, _ = env.reset(seed=seed + steps_done)
