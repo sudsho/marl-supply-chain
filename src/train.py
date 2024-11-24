@@ -150,14 +150,15 @@ def train(config_path: str, algo_override: str = None, seed_override: int = None
             while not done_env:
                 actions = algo.act(obs)
                 next_obs, rewards, terms, truncs, infos = env.step(actions)
-                dones = {a: bool(terms[a] or truncs[a]) for a in env.possible_agents}
-                algo.store(obs, actions, rewards, next_obs, dones)
+                terminal = {a: bool(terms[a]) for a in env.possible_agents}
+                end_of_episode = {a: bool(terms[a] or truncs[a]) for a in env.possible_agents}
+                algo.store(obs, actions, rewards, next_obs, terminal)
                 for a in rewards:
                     ep_ret[a] += float(rewards[a])
                 obs = next_obs
                 steps_done += 1
                 stats = algo.update()
-                done_env = all(dones.values())
+                done_env = all(end_of_episode.values())
                 if steps_done >= total:
                     break
             episode_returns.append(sum(ep_ret.values()))
