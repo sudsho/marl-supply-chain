@@ -111,6 +111,9 @@ class SupplyChainEnv(ParallelEnv):
         for n in config.nodes:
             if n.upstream is not None:
                 self.children[n.upstream].append(n.name)
+        # cache topo order: factories first so warehouses see fresh inventory
+        # before retailers pull from them
+        self._topo_order = self.factories + self.warehouses + self.retailers
 
         self.possible_agents = list(self.node_order)
         self.agents: List[str] = []
@@ -211,8 +214,7 @@ class SupplyChainEnv(ParallelEnv):
 
         # Propagate orders upstream. Resolve in topological order so warehouse
         # ships before factory's outgoing capacity is "double counted".
-        topo_order = (self.factories + self.warehouses + self.retailers)
-        for a in topo_order:
+        for a in self._topo_order:
             if a not in self.agents:
                 continue
             up = self.nodes[a].upstream
