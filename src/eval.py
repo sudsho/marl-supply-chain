@@ -32,16 +32,19 @@ def episode_rollout(env, policy, seed: int = 0) -> Dict[str, Any]:
     total_r = 0.0
     per_agent_r = defaultdict(float)
     history = {"inventory": [], "backlog": [], "order_qty": [], "stockout": []}
-    while env.agents:
+    done_episode = False
+    while not done_episode:
         actions = policy.act(obs) if hasattr(policy, "act") else policy(obs)
         obs, rewards, terms, truncs, infos = env.step(actions)
         for a in rewards:
             total_r += float(rewards[a])
             per_agent_r[a] += float(rewards[a])
-        # snapshot env state
         for kind, key in (("inventory", "inventory"), ("backlog", "backlog"),
                           ("order_qty", "order_qty"), ("stockout", "stockout")):
             history[kind].append({a: infos[a][key] for a in infos if key in infos[a]})
+        done_episode = bool(truncs and all(truncs.values())) or bool(
+            terms and all(terms.values())
+        )
     return {
         "total_reward": total_r,
         "per_agent_reward": dict(per_agent_r),
