@@ -32,9 +32,11 @@ def test_non_stationary_no_negative():
 
 
 def test_spike_demand_can_spike():
+    # use spike_prob=1.0 so every step is multiplied; expectation is rate * multiplier
     d = SpikeDemand(["r1"], rate=5.0, spike_prob=1.0, spike_multiplier=10.0, seed=0)
-    s = d.sample(20)
-    assert max(s["r1"]) > 5.0
+    s = d.sample(200)
+    # average should be close to rate * multiplier (50), well above 5.
+    assert np.mean(s["r1"]) > 20.0
 
 
 def test_disruption_zero_window():
