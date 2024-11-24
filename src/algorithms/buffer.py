@@ -39,6 +39,10 @@ class RolloutBuffer:
         T = len(self.rewards)
         adv = np.zeros(T, dtype=np.float32)
         gae = 0.0
+        # NB: at t == T-1 we use the bootstrapped last_value. If dones[t] is True
+        # the (1-done) mask zeroes the contribution which is correct for terminal
+        # transitions. Truncation is treated as non-terminal (done=False) so we
+        # bootstrap, matching standard PPO.
         for t in reversed(range(T)):
             next_val = last_value if t == T - 1 else self.values[t + 1]
             delta = self.rewards[t] + gamma * next_val * (1.0 - self.dones[t]) - self.values[t]

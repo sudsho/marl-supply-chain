@@ -105,13 +105,16 @@ def train(config_path: str, algo_override: str = None, seed_override: int = None
             for _ in range(algo_cfg.rollout_len):
                 actions = algo.act(obs)
                 next_obs, rewards, terms, truncs, infos = env.step(actions)
-                dones = {a: bool(terms[a] or truncs[a]) for a in env.possible_agents}
+                # for PPO: only true terminal transitions get done=True;
+                # truncation should bootstrap the value, so we use terms not truncs.
+                dones = {a: bool(terms[a]) for a in env.possible_agents}
+                end_of_episode = {a: bool(terms[a] or truncs[a]) for a in env.possible_agents}
                 algo.store(obs, actions, rewards, dones)
                 for a in rewards:
                     ep_ret[a] += float(rewards[a])
                 obs = next_obs
                 steps_done += 1
-                if all(dones.values()):
+                if all(end_of_episode.values()):
                     obs, _ = env.reset(seed=seed + steps_done)
                     episode_returns.append(sum(ep_ret.values()))
                     ep_ret = {a: 0.0 for a in env.possible_agents}
