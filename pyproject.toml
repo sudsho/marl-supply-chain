@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "marl-supply-chain"
+version = "0.1.0"
+description = "Multi-agent RL for multi-echelon supply-chain optimization."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+    { name = "Sudhanshu Srivastava" },
+]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "torch==2.4.0",
+    "gymnasium==0.29.1",
+    "pettingzoo==1.24.3",
+    "numpy==1.26.4",
+    "pandas==2.2.0",
+    "scipy==1.14.1",
+    "matplotlib==3.9.0",
+    "mlflow==2.16.0",
+    "pyyaml==6.0.2",
+    "tqdm==4.66.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.3.2",
+    "ruff",
+]
+ray = [
+    "ray[rllib]==2.34.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["src*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
