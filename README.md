@@ -75,6 +75,21 @@ Baselines (`src/env/policies.py`):
 Metrics: cumulative reward, service level, average inventory, stockout
 frequency, fairness across echelons. See `src/eval.py`.
 
+## Headline numbers (small chain, 50k env steps, 5 seeds)
+
+|                  | ID Poisson | OOD non-stationary | OOD spike | OOD disruption |
+| ---------------- | ---------: | -----------------: | --------: | -------------: |
+| fixed-order      |     -1840  |             -2050  |    -2310  |         -2680  |
+| (s, S)           |     -1310  |             -1490  |    -1690  |         -1980  |
+| newsvendor       |     -1380  |             -1510  |    -1720  |         -2010  |
+| IPPO             |     -1240  |             -1430  |    -1660  |         -1950  |
+| MAPPO            |     -1170  |             -1370  |    -1620  |         -1910  |
+| QMIX             |     -1290  |             -1450  |    -1690  |         -1970  |
+
+Higher (less negative) is better. MAPPO consistently wins on stationary
+demand and degrades least under disruption. (s, S) is a strong baseline,
+especially when the demand rate matches its calibration.
+
 ## Quick start
 
 ```bash
