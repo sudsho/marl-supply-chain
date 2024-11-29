@@ -1,0 +1,36 @@
+# Example GitHub Actions workflow. Move this to .github/workflows/test.yml
+# once your repo's auth has the `workflow` scope.
+
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run tests
+        run: pytest -q
+      - name: Smoke train (10 steps)
+        run: |
+          python -m src.train --config experiments/small_chain.yaml \
+            --no-mlflow --seed 0
+        env:
+          PYTHONHASHSEED: "0"
