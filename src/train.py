@@ -87,7 +87,11 @@ def train(config_path: str, algo_override: str = None, seed_override: int = None
     env = make_env(cfg, seed=seed)
     algo_name = (algo_override or cfg["algo"]["name"]).lower()
 
-    use_mlflow = _HAS_MLFLOW and "logging" in cfg
+    use_mlflow = (
+        _HAS_MLFLOW
+        and "logging" in cfg
+        and os.environ.get("MARL_SC_DISABLE_MLFLOW") != "1"
+    )
     if use_mlflow:
         mlflow.set_tracking_uri(cfg["logging"].get("mlflow_uri", "file:./mlruns"))
         mlflow.set_experiment(cfg["logging"].get("experiment", run_name))
@@ -195,7 +199,10 @@ def main() -> None:
     ap.add_argument("--config", required=True)
     ap.add_argument("--algo", default=None)
     ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("--no-mlflow", action="store_true")
     args = ap.parse_args()
+    if args.no_mlflow:
+        os.environ["MARL_SC_DISABLE_MLFLOW"] = "1"
     run_dir = train(args.config, algo_override=args.algo, seed_override=args.seed)
     print(f"done: {run_dir}")
 

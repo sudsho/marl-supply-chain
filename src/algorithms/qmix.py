@@ -201,7 +201,7 @@ class QMIX:
         rewards = torch.as_tensor(
             np.stack([np.mean([d[a] for a in self.agent_names]) for d in rew_b]),
             dtype=torch.float32, device=self.device,
-        )  # (B,) — global team reward = mean of per-agent rewards
+        )  # (B,): global team reward = mean of per-agent rewards
         dones = torch.as_tensor(
             np.stack([np.any([d[a] for a in self.agent_names]) for d in done_b]),
             dtype=torch.float32, device=self.device,
