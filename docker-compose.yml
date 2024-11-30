@@ -1,0 +1,24 @@
+services:
+  train:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    image: marl-supply-chain:latest
+    volumes:
+      - ./runs:/app/runs
+      - ./mlruns:/app/mlruns
+    command: >-
+      python -m src.train
+      --config experiments/small_chain.yaml
+      --seed 0
+
+  eval:
+    image: marl-supply-chain:latest
+    depends_on: [train]
+    volumes:
+      - ./runs:/app/runs
+    command: >-
+      python -m src.eval
+      --config experiments/small_chain.yaml
+      --episodes 30
+      --out runs/eval_results.json
