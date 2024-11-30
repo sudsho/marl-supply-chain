@@ -1,0 +1,32 @@
+services:
+  train:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: marl-supply-chain:latest
+    volumes:
+      - ../runs:/app/runs
+      - ../mlruns:/app/mlruns
+    command: >-
+      python -m src.train
+      --config experiments/small_chain.yaml
+      --seed 0
+
+  eval:
+    image: marl-supply-chain:latest
+    depends_on: [train]
+    volumes:
+      - ../runs:/app/runs
+    command: >-
+      python -m src.eval
+      --config experiments/small_chain.yaml
+      --episodes 30
+      --out runs/eval_results.json
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.16.0
+    ports:
+      - "5000:5000"
+    volumes:
+      - ../mlruns:/mlflow/mlruns
+    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri /mlflow/mlruns

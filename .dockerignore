@@ -1,0 +1,13 @@
+.git
+.gitignore
+runs/
+mlruns/
+wandb/
+__pycache__/
+.pytest_cache/
+*.pkl
+*.h5
+*.pt
+notebooks/.ipynb_checkpoints/
+.venv/
+.env
