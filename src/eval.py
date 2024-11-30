@@ -52,13 +52,20 @@ def episode_rollout(env, policy, seed: int = 0) -> Dict[str, Any]:
     }
 
 
-def service_level(history: Dict[str, Any]) -> float:
-    """Fraction of timesteps with zero backlog at retailers, averaged."""
+def service_level(history: Dict[str, Any], retailer_only: bool = True) -> float:
+    """Fraction of timesteps with zero backlog, averaged.
+
+    If `retailer_only` is True (default), restrict to retailer agents whose
+    name starts with `ret_`. This matches the supply-chain convention of
+    measuring service level at the customer-facing nodes only.
+    """
     if not history["backlog"]:
         return 1.0
     counts = []
     for snap in history["backlog"]:
         for a, b in snap.items():
+            if retailer_only and not a.startswith("ret_"):
+                continue
             counts.append(1.0 if b <= 1e-6 else 0.0)
     return float(np.mean(counts)) if counts else 1.0
 
