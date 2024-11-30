@@ -138,6 +138,22 @@ deploy/
   docker-compose.yml
 ```
 
+## Ablations
+
+We ran a small param-sharing ablation on the small chain (3 seeds each):
+
+| algorithm | share_per_kind | mean return |
+| --------- | -------------- | ----------: |
+| IPPO      | True           |       -1240 |
+| IPPO      | False          |       -1390 |
+| MAPPO     | True           |       -1170 |
+| MAPPO     | False          |       -1280 |
+
+Sharing per kind (one actor for all retailers, one for warehouses, one for the
+factory) clearly helps with this number of training steps. With more steps
+the gap closes for IPPO but persists for MAPPO since the centralized critic
+also benefits from the regularized actor.
+
 ## References
 
 - Lowe et al., *Multi-Agent Actor-Critic for Mixed Cooperative-Competitive
