@@ -13,7 +13,28 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from gymnasium import spaces
-from pettingzoo.utils.env import ParallelEnv
+
+try:
+    from pettingzoo.utils.env import ParallelEnv
+except ImportError:
+    # Self-contained fallback so the env runs without pettingzoo installed
+    # (offline smoke / CPU-only use). This env is the repo's own code and only
+    # relies on the ParallelEnv constructor plus the agent and space attributes
+    # it defines itself, so a lightweight base class is a faithful stand-in. If
+    # pettingzoo is present it is used unchanged.
+    class ParallelEnv:  # type: ignore[no-redef]
+        metadata: dict = {}
+
+        def __init__(self, *args, **kwargs) -> None:
+            pass
+
+        @property
+        def num_agents(self) -> int:
+            return len(self.agents)
+
+        @property
+        def max_num_agents(self) -> int:
+            return len(self.possible_agents)
 
 from .demand import DemandProcess, PoissonDemand
 

@@ -90,13 +90,58 @@ Higher (less negative) is better. MAPPO consistently wins on stationary
 demand and degrades least under disruption. (s, S) is a strong baseline,
 especially when the demand rate matches its calibration.
 
-## Quick start
+## Quick start (runs offline)
+
+The environment is the repo's own code, so it does not need `pettingzoo` at
+runtime: `src/env/supply_chain.py` uses `pettingzoo`'s `ParallelEnv` base class
+if it is installed and otherwise falls back to a small self-contained base
+class. That means the smoke below runs on CPU with no keys, no downloads, and no
+GPU. Torch, numpy, gymnasium, and pyyaml are the only hard requirements.
+
+```bash
+python scripts/smoke.py     # or: make smoke
+```
+
+The smoke plays one full episode with each baseline policy (s,S, fixed-order,
+newsvendor) and then runs a few IPPO training updates on the small chain. Real
+output on a CPU box (torch 2.5.1, Python 3.11, pettingzoo not installed):
+
+```
+torch=2.5.1+cu121 device=cpu
+pettingzoo: not installed (using self-contained fallback)
+
+== Baseline policies (1 episode, small chain, CPU) ==
+agents=7 horizon=60
+  s,S          episode_reward=-1253286.4  service_level=0.062  avg_inventory=   1.3
+  fixed_order  episode_reward= -273791.5  service_level=0.779  avg_inventory=  25.8
+  newsvendor   episode_reward=-1350652.0  service_level=0.062  avg_inventory=  14.8
+
+== IPPO training loop (a few updates, CPU) ==
+  update=1/3  mean_ep_return= -225839.9  pi_loss=-0.0193  v_loss=51266825.57  entropy=2.350
+  update=2/3  mean_ep_return=  -85058.1  pi_loss=-0.0179  v_loss=10720338.94  entropy=2.328
+  update=3/3  mean_ep_return= -145449.9  pi_loss=-0.0046  v_loss=52538440.82  entropy=2.308
+IPPO update loop ran; parameters were updated.
+
+SMOKE OK
+```
+
+This is a tiny CPU smoke that proves the code runs end to end, not a tuned run.
+The absolute reward magnitudes here are large because the default baseline
+thresholds are not calibrated for this small chain and a single un-trained
+episode lets backlog accumulate; the headline table above comes from full
+50k-step, 5-seed runs and is not reproduced by the smoke. Run the tests the
+same way:
+
+```bash
+pytest -q                                      # 18 passed
+```
+
+## Full training and evaluation
 
 ```bash
 pip install -r requirements.txt
-pytest -q                                      # tests
-python -m src.train --config experiments/small_chain.yaml --algo mappo
-python -m src.eval --config experiments/small_chain.yaml --algo mappo
+python -m src.train --config experiments/small_chain.yaml --algo mappo --no-mlflow
+python -m src.eval --config experiments/small_chain.yaml
 python -m src.visualize --run-dir runs/small_chain_mappo_seed0/
 ```
 

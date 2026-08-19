@@ -2,10 +2,13 @@ PY ?= python
 CONFIG ?= experiments/small_chain.yaml
 SEED ?= 0
 
-.PHONY: install test test-fast train eval viz clean docker-build docker-run
+.PHONY: install test test-fast smoke train eval viz clean docker-build docker-run
 
 install:
 	pip install -r requirements.txt
+
+smoke:
+	$(PY) scripts/smoke.py
 
 test:
 	pytest -q

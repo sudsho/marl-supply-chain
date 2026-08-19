@@ -1,5 +1,7 @@
 torch==2.4.0
 gymnasium==0.29.1
+# optional: the custom env falls back to a self-contained base class when
+# pettingzoo is not installed, so CPU smoke and tests run without it.
 pettingzoo==1.24.3
 numpy==1.26.4
 pandas==2.2.0
